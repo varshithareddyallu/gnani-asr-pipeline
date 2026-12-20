@@ -5,7 +5,7 @@
     "WORK_DIR": "output/work",
     "STD_DIR": "output/work/standardized",
     "SEG_DIR": "output/segments",
-    "AUDIO_EXTS": "{'.m4a', '.wav', '.opus', '.ogg', '.mp3', '.aac', '.webm', '.flac'}",
+    "AUDIO_EXTS": "{'.ogg', '.aac', '.webm', '.flac', '.wav', '.m4a', '.mp3', '.opus'}",
     "TARGET_SR": 16000,
     "STEREO_SAME_CORR": 0.95,
     "SILENT_CHANNEL_DB": -50,
@@ -36,6 +36,8 @@
       "ur"
     ],
     "MMS_LID_MODEL": "facebook/mms-lid-126",
+    "MMS_ASR_MODEL": "facebook/mms-1b-all",
+    "INDIC_CHECK_LANGS": "{'mr', 'ml', 'te', 'gu', 'pa', 'ta', 'ur', 'kn', 'bn', 'or', 'hi'}",
     "LID_RELIABLE_S": 3.0,
     "LID_RELIABLE_CONF": 0.85,
     "LID_TRUST_CONF": 0.9,
@@ -44,7 +46,7 @@
     "PRISMA_URL": "https://api.vachana.ai/stt/v3",
     "PRISMA_MODEL": "prisma-v3.0",
     "PRISMA_FORMAT": "verbatim",
-    "PRISMA_LANGS": "{'bn', 'pa', 'en', 'or', 'ml', 'kn', 'hi', 'mr', 'gu', 'te', 'ta'}",
+    "PRISMA_LANGS": "{'mr', 'ml', 'te', 'gu', 'pa', 'ta', 'en', 'kn', 'bn', 'or', 'hi'}",
     "HALLUCINATION_PHRASES": [
       "thank you for watching",
       "thanks for watching",
@@ -73,8 +75,9 @@
     "AGREE_CER_MAX": 0.7,
     "AGREE_MIN_SAMPLES": 20,
     "CROSS_CHECK_MAX_MEDIAN_CER": 0.6,
-    "INFO_FLAGS": "{'single_asr_only', 'weak_reference_disagrees', 'whisper_repetition_loop', 'no_valid_cross_check', 'language_inferred_from_speaker', 'lid_models_disagree'}",
+    "INFO_FLAGS": "{'no_valid_cross_check', 'lid_models_disagree', 'whisper_repetition_loop', 'language_inferred_from_speaker', 'weak_reference_disagrees', 'single_asr_only'}",
     "REF_STRONG_CER": 0.25,
+    "VERIFIED_MIN": 15,
     "QA_SAMPLE_RATE": 0.05,
     "QA_SAMPLE_RATE_UNVERIFIED": 0.2,
     "SPLIT_RATIOS": {

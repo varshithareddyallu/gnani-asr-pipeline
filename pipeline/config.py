@@ -36,6 +36,8 @@ OVERLAP_REJECT_RATIO = 0.5              # >50% overlapped -> drop: mostly short 
 # renormalised over this set, so a short clip is not labelled e.g. Welsh.
 CANDIDATE_LANGS = ["hi", "en", "kn", "te", "ta", "ml", "mr", "bn", "gu", "pa", "or", "ur"]
 MMS_LID_MODEL = "facebook/mms-lid-126"
+MMS_ASR_MODEL = "facebook/mms-1b-all"   # second, Indian-language cross-checker
+INDIC_CHECK_LANGS = {"kn", "ta", "bn", "gu", "hi", "te", "ml", "mr", "pa", "or", "ur"}
 LID_RELIABLE_S = 3.0                    # clips shorter than this borrow the speaker's main language
 LID_RELIABLE_CONF = 0.85              # below this, a clip takes its speaker's main language
 LID_TRUST_CONF = 0.90                   # MMS-LID this sure overrides a disagreeing Whisper
@@ -87,6 +89,10 @@ INFO_FLAGS = {"single_asr_only", "lid_models_disagree", "whisper_repetition_loop
 #                                  found 17/17 strongly-disagreeing Kannada clips correct)
 #   none   (worse)                Whisper is ignored                      (Gujarati: 1.0)
 REF_STRONG_CER = 0.25
+# The cross-checker is chosen per language among {whisper, mms}: by accuracy against
+# human-verified transcripts where at least VERIFIED_MIN clips exist (audit/audit.csv,
+# verdict "correct"), otherwise by median agreement with Prisma (a weaker proxy).
+VERIFIED_MIN = 15
 # Human effort goes to clips with real red flags, plus a random quality-control
 # sample of accepted clips so precision keeps being measured on every language.
 # Languages with no valid cross-check get a larger sample.

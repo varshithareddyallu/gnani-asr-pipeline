@@ -13,9 +13,11 @@ Hard failures reject a clip outright. Otherwise the signals are combined into a
 0–1 score; high scores are accepted, low scores rejected, and the middle — or any
 clip whose signals contradict each other — goes to human review with the reasons.
 """
+import json
 import math
 import re
 import unicodedata
+from pathlib import Path
 
 import numpy as np
 
@@ -116,13 +118,15 @@ def snr_db(audio: np.ndarray, sr: int, noise_power: float | None) -> float:
 # ---------------- decision ----------------
 
 def score_clip(seg: dict, w: dict, p: dict | None, audio: np.ndarray, sr: int,
-               ref: dict | None = None) -> dict:
+               ref: dict | None = None, ref_text: str | None = None) -> dict:
     """ref = this language's cross-check quality: {"tier": strong|weak|none, "threshold": cer}.
     None (language not calibrated) behaves like a strong reference with the default threshold."""
-    ref = ref or {"tier": "strong", "threshold": C.AGREE_CER_BAD}
+    ref = ref or {"tier": "strong", "threshold": C.AGREE_CER_BAD, "checker": "whisper"}
     lang, dur = w["language"], seg["duration_s"]
     wt = normalize(w["whisper_text"])
     pt = normalize(p["prisma_text"]) if p and p.get("prisma_text") is not None else None
+    # the cross-check transcript: whichever checker was chosen for this language
+    rt = normalize(ref_text) if ref_text is not None else wt
 
     # choose the transcript: Prisma (Gnani's production model for Indian languages)
     # when it returned clean text in the right script, otherwise Whisper
@@ -132,8 +136,8 @@ def score_clip(seg: dict, w: dict, p: dict | None, audio: np.ndarray, sr: int,
 
     words, chars = len(nt.split()), len(nt.replace(" ", ""))
     sig = {
-        "agreement_cer": round(cer(pt, wt), 3) if pt is not None else None,
-        "agreement_wer": round(wer(pt, wt), 3) if pt is not None else None,
+        "agreement_cer": round(cer(pt, rt), 3) if pt is not None else None,
+        "agreement_wer": round(wer(pt, rt), 3) if pt is not None else None,
         "words_per_s": round(words / dur, 2),
         "chars_per_s": round(chars / dur, 2),
         "repeat_ratio": round(max(repeat_ratio(wt), repeat_ratio(pt or "")), 3),
@@ -205,7 +209,9 @@ def score_clip(seg: dict, w: dict, p: dict | None, audio: np.ndarray, sr: int,
             score = 0.85 * score + 0.15 * weak_agree      # small ranking weight only
     else:
         agree = (1 - min(sig["agreement_cer"], 1.0)) if sig["agreement_cer"] is not None else asr_conf
-        score = (0.40 * agree + 0.20 * asr_conf + 0.15 * snr_part + 0.10 * lid_part
+        # Whisper's log-probability only describes Whisper; with another checker, agreement stands in
+        conf_part = asr_conf if ref.get("checker", "whisper") == "whisper" else agree
+        score = (0.40 * agree + 0.20 * conf_part + 0.15 * snr_part + 0.10 * lid_part
                  + 0.10 * rate_ok + 0.05 * overlap_part)
 
     # resolving disagreements between signals
@@ -265,34 +271,87 @@ def mark_duplicates(rows: list[dict]) -> int:
     return n
 
 
-def disagreement_thresholds(whisper: list[dict], prisma: dict) -> dict:
-    """Per-language CER threshold for "the two ASR systems disagree".
-    Whisper's typical error differs a lot by language (good on Hindi, weak on
-    Gujarati/Tamil/Kannada), so one global threshold would send almost every clip
-    of a weak language to review. A clip is flagged when its CER is well above
-    what is normal for its language: median + AGREE_CER_MARGIN, kept within
-    [AGREE_CER_BAD, AGREE_CER_MAX]."""
-    by_lang: dict[str, list[float]] = {}
+def load_verified() -> set[str]:
+    """Clips a person listened to and judged 'correct' (audit/audit.csv). For these,
+    the kept (Prisma) transcript is human-verified ground truth."""
+    import csv
+    path = Path("audit/audit.csv")
+    if not path.exists():
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {r["segment_id"] for r in csv.DictReader(f) if r["verdict"] == "c"}
+
+
+def choose_references(whisper: list[dict], prisma: dict, mms: dict, verified: set[str]) -> dict:
+    """Pick the cross-checker for each language and measure how good it is.
+
+    Candidates: Whisper and MMS-1B-all. Where at least VERIFIED_MIN human-verified
+    clips exist, the checker with the lowest median CER against those verified
+    transcripts wins ("human_verified"). Elsewhere the one closest to Prisma wins
+    ("agreement_proxy" — weaker: it shows resemblance to Prisma, not correctness).
+    The winner's median CER against Prisma over all clips sets its tier:
+    strong (disagreement -> review), weak (ranking only) or none (ignored)."""
+    by_lang: dict[str, dict] = {}
     for w in whisper:
         p = prisma.get(w["segment_id"])
-        if p and p.get("prisma_text"):
-            by_lang.setdefault(w["language"], []).append(cer(normalize(p["prisma_text"]), normalize(w["whisper_text"])))
+        if not (p and p.get("prisma_text")):
+            continue
+        pt = normalize(p["prisma_text"])
+        d = by_lang.setdefault(w["language"], {"whisper": [], "mms": [], "whisper_v": [], "mms_v": []})
+        cands = {"whisper": w["whisper_text"], "mms": (mms.get(w["segment_id"]) or {}).get("mms_text")}
+        for name, text in cands.items():
+            if text is None:
+                continue
+            c = cer(pt, normalize(text))
+            d[name].append(c)
+            if w["segment_id"] in verified:
+                d[name + "_v"].append(c)
     out = {}
-    for lang, vals in by_lang.items():
-        if len(vals) >= C.AGREE_MIN_SAMPLES:
-            med = float(np.median(vals))
-            tier = "strong" if med <= C.REF_STRONG_CER else "weak" if med <= C.CROSS_CHECK_MAX_MEDIAN_CER else "none"
-            out[lang] = {"tier": tier, "median_cer": round(med, 3),
-                         "threshold": round(float(np.clip(med + C.AGREE_CER_MARGIN, C.AGREE_CER_BAD, C.AGREE_CER_MAX)), 3)}
+    for lang, d in by_lang.items():
+        med = {n: float(np.median(d[n])) for n in ("whisper", "mms") if len(d[n]) >= C.AGREE_MIN_SAMPLES}
+        if not med:
+            continue
+        med_v = {n: float(np.median(d[n + "_v"])) for n in med if len(d[n + "_v"]) >= C.VERIFIED_MIN}
+        if len(med_v) == len(med):
+            checker, how = min(med_v, key=med_v.get), "human_verified"
+        else:
+            checker, how = min(med, key=med.get), "agreement_proxy"
+        m = med[checker]
+        tier = "strong" if m <= C.REF_STRONG_CER else "weak" if m <= C.CROSS_CHECK_MAX_MEDIAN_CER else "none"
+        out[lang] = {"checker": checker, "selection": how, "tier": tier, "median_cer": round(m, 3),
+                     "threshold": round(float(np.clip(m + C.AGREE_CER_MARGIN, C.AGREE_CER_BAD, C.AGREE_CER_MAX)), 3),
+                     "median_cer_all": {n: round(v, 3) for n, v in med.items()},
+                     "median_cer_verified": {n: round(v, 3) for n, v in med_v.items()},
+                     "verified_clips": len(d["whisper_v"])}
     return out
+
+
+def _ref_text(w: dict, m: dict | None, ref: dict | None) -> str | None:
+    if ref and ref.get("checker") == "mms" and m and m.get("mms_text") is not None:
+        return m["mms_text"]
+    return w["whisper_text"]
+
+
+def _both_cers(w: dict, p: dict | None, m: dict | None) -> dict:
+    if not (p and p.get("prisma_text")):
+        return {"cer_vs_whisper": None, "cer_vs_mms": None}
+    pt = normalize(p["prisma_text"])
+    return {"cer_vs_whisper": round(cer(pt, normalize(w["whisper_text"])), 3),
+            "cer_vs_mms": round(cer(pt, normalize(m["mms_text"])), 3) if m and m.get("mms_text") is not None else None}
 
 
 def run() -> list[dict]:
     segs = {s["segment_id"]: s for s in read_jsonl(C.WORK_DIR / "segments.jsonl")}
     whisper = read_jsonl(C.WORK_DIR / "whisper.jsonl")
     prisma = {r["segment_id"]: r for r in read_jsonl(C.WORK_DIR / "prisma_cache.jsonl")}
-    bad = disagreement_thresholds(whisper, prisma)
-    print(f"validate: cross-check quality per language {bad}")
+    mms = {r["segment_id"]: r for r in read_jsonl(C.WORK_DIR / "mms_cache.jsonl")}
+    bad = choose_references(whisper, prisma, mms, load_verified())
+    print("validate: cross-checker per language")
+    for lang, r in sorted(bad.items()):
+        print(f"  {lang}: {r['checker']:<7} {r['tier']:<6} median CER {r['median_cer']}  "
+              f"(all: {r['median_cer_all']}, verified: {r['median_cer_verified']}, chosen by {r['selection']})")
+    with open(C.OUT_DIR / "cross_checkers.json", "w", encoding="utf-8") as f:
+        json.dump(bad, f, indent=2)
     rows = []
     for w in whisper:
         seg = segs[w["segment_id"]]
@@ -305,8 +364,11 @@ def run() -> list[dict]:
                      "whisper_compression_ratio": w["whisper_compression_ratio"],
                      "audio_md5": audio_hash(audio),
                      "cross_check_tier": (bad.get(w["language"]) or {}).get("tier", "uncalibrated"),
-                     **score_clip(seg, w, prisma.get(w["segment_id"]), audio, sr,
-                                 bad.get(w["language"]))})
+                     "cross_checker": (bad.get(w["language"]) or {}).get("checker", "whisper"),
+                     "mms_text": (mms.get(w["segment_id"]) or {}).get("mms_text"),
+                     **_both_cers(w, prisma.get(w["segment_id"]), mms.get(w["segment_id"])),
+                     **score_clip(seg, w, prisma.get(w["segment_id"]), audio, sr, bad.get(w["language"]),
+                                  _ref_text(w, mms.get(w["segment_id"]), bad.get(w["language"])))})
     dups = mark_duplicates(rows)
     print(f"validate: {len(rows)} clips scored, {dups} exact duplicates removed")
     return rows

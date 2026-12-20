@@ -1,0 +1,70 @@
+{
+  "kn": {
+    "checker": "mms",
+    "selection": "human_verified",
+    "tier": "strong",
+    "median_cer": 0.175,
+    "threshold": 0.425,
+    "median_cer_all": {
+      "whisper": 0.312,
+      "mms": 0.175
+    },
+    "median_cer_verified": {
+      "whisper": 0.463,
+      "mms": 0.246
+    },
+    "verified_clips": 49
+  },
+  "bn": {
+    "checker": "mms",
+    "selection": "agreement_proxy",
+    "tier": "strong",
+    "median_cer": 0.195,
+    "threshold": 0.445,
+    "median_cer_all": {
+      "whisper": 0.514,
+      "mms": 0.195
+    },
+    "median_cer_verified": {},
+    "verified_clips": 0
+  },
+  "gu": {
+    "checker": "mms",
+    "selection": "agreement_proxy",
+    "tier": "weak",
+    "median_cer": 0.385,
+    "threshold": 0.635,
+    "median_cer_all": {
+      "whisper": 1.0,
+      "mms": 0.385
+    },
+    "median_cer_verified": {},
+    "verified_clips": 1
+  },
+  "ta": {
+    "checker": "mms",
+    "selection": "agreement_proxy",
+    "tier": "weak",
+    "median_cer": 0.357,
+    "threshold": 0.607,
+    "median_cer_all": {
+      "whisper": 0.473,
+      "mms": 0.357
+    },
+    "median_cer_verified": {},
+    "verified_clips": 0
+  },
+  "hi": {
+    "checker": "whisper",
+    "selection": "agreement_proxy",
+    "tier": "strong",
+    "median_cer": 0.183,
+    "threshold": 0.433,
+    "median_cer_all": {
+      "whisper": 0.183,
+      "mms": 0.193
+    },
+    "median_cer_verified": {},
+    "verified_clips": 2
+  }
+}

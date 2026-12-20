@@ -27,7 +27,7 @@ FIELD_ORDER = [
     "whisper_avg_logprob", "whisper_no_speech_prob", "whisper_compression_ratio",
     "words_per_s", "chars_per_s", "repeat_ratio", "script_match", "snr_db", "clipping_ratio",
     "orig_sample_rate", "orig_channels", "orig_bit_depth", "channel_mode",
-    "audio_md5", "cross_check_tier", "reject_reasons", "review_reasons", "quality_flags", "qa_sample",
+    "audio_md5", "cross_checker", "cross_check_tier", "mms_text", "cer_vs_whisper", "cer_vs_mms", "reject_reasons", "review_reasons", "quality_flags", "qa_sample",
 ]
 
 
@@ -99,7 +99,7 @@ def run(rows: list[dict]) -> dict:
             "qa_sample_clips": sum(r["qa_sample"] for r in rows),
             "share_of_clips_pct": round(100 * (len(by_status["needs_review"]) + sum(r["qa_sample"] for r in rows)) / len(rows), 1),
         },
-        "cross_check_tier_by_language": dict(sorted({r["language"]: r["cross_check_tier"] for r in rows}.items())),
+        "cross_checker_by_language": dict(sorted({r["language"]: f'{r["cross_checker"]} ({r["cross_check_tier"]})' for r in rows}.items())),
         "speakers": len({r["speaker_id"] for r in rows}),
         "top_reject_reasons": dict(Counter(x for r in rows for x in r["reject_reasons"]).most_common(10)),
         "top_review_reasons": dict(Counter(x for r in rows for x in r["review_reasons"]).most_common(10)),

@@ -1,14 +1,14 @@
 {
   "auto_accepted": {
-    "judged": 45,
-    "correct": 41,
+    "judged": 43,
+    "correct": 39,
     "minor": 4,
     "wrong": 0,
     "usable_pct": 100.0
   },
   "needs_review": {
-    "judged": 11,
-    "correct": 11,
+    "judged": 12,
+    "correct": 12,
     "minor": 0,
     "wrong": 0,
     "usable_pct": 100.0,

@@ -18,12 +18,12 @@ flowchart LR
     B --> C[Cut into clips<br/>VAD + diarization]
     C --> D[Language ID<br/>MMS-LID]
     D --> E[Prisma v3<br/>transcript]
-    D --> F[Whisper<br/>second opinion]
+    D --> F1[Whisper]
+    D --> F2[MMS-1B-all]
+    F1 --> R{Router: best second<br/>opinion per language}
+    F2 --> R
     E --> G[Validate]
-    F --> W{How good is Whisper<br/>in this language?}
-    W -->|strong: Hindi| G
-    W -->|weak: kn, ta, bn<br/>ranking only| G
-    W -.->|none: Gujarati<br/>ignored| G
+    R -->|Hindi: Whisper<br/>kn, bn, ta, gu: MMS| G
     G --> H[accepted → train/dev/test]
     G --> I[needs_review → people]
     G --> J[rejected]
@@ -37,10 +37,11 @@ flowchart LR
 | Speech kept | 4.77 h in 3,222 clips, 0.5–15 s each (silence and scraps removed) |
 | Languages | Kannada, Gujarati, Tamil, Hindi, Bengali (500–750 clips each) |
 | Speakers | 105 |
-| Accepted for training | **2,392 clips, 4.3 h** (Kannada 1.67 h, Hindi 0.83, Bengali 0.74, Gujarati 0.66, Tamil 0.40) |
-| Sent to people | 705 clips (22%): 502 with a real red flag + 203 random spot-checks |
-| Dropped | 328 clips, mostly tiny "haan"/"ok" fragments buried under another speaker |
-| Train / dev / test | 2,052 / 205 / 135, split by speaker so no voice is in two splits |
+| Accepted for training | **2,286 clips, 4.24 h** (Kannada 1.64 h, Hindi 0.83, Bengali 0.72, Gujarati 0.64, Tamil 0.41) |
+| Sent to people | 680 clips (21%): 563 with a real red flag + 117 random spot-checks |
+| Dropped | 373 clips, mostly tiny "haan"/"ok" fragments buried under another speaker |
+| Train / dev / test | 1,971 / 177 / 138, split by speaker so no voice is in two splits |
+| Second opinion used | Whisper for Hindi; MMS-1B-all for Kannada, Bengali, Tamil, Gujarati |
 | Cost | Prisma came to about ₹30 per hour of speech |
 
 ### Did it get things right?
@@ -50,14 +51,15 @@ had decided, and marked each one correct, minor errors, or wrong.
 
 | | Result |
 |---|---|
-| Accepted clips that were usable | **45 / 45** (41 correct, 4 minor, 0 wrong) |
-| ...of which from a fresh sample taken after my last rule change | 9 / 9 |
-| Clips sent to review that actually needed a person | 0 / 11 |
+| Accepted clips that were usable | **43 / 43** (39 correct, 4 minor, 0 wrong) |
+| ...including a fresh sample drawn after my last rule change | 9 / 9 when drawn |
+| Clips sent to review that actually needed a person | 0 / 12 |
+| Good clips wrongly dropped | 1 of 56 |
 | Language ID on the first three files, by ear | 3 / 3 (Kannada, Bengali, Kannada) |
 
-So for Kannada, nothing wrong got through. If anything it's still too careful: the
-clips it held back were short turns like "ಹಂಪಿಯ." where the language model wasn't
-sure, and they were all fine. I couldn't audit Gujarati, Tamil or Bengali myself, so
+So for Kannada, nothing wrong got through. If anything it's still too careful: every
+clip it held back was fine, mostly short turns like "ಹಂಪಿಯ." where the language
+model wasn't sure. I couldn't audit Gujarati, Tamil or Bengali myself, so
 those numbers are unchecked.
 
 ## Three things I learned the hard way
@@ -70,14 +72,29 @@ now. So language ID comes from a separate acoustic model (Meta's MMS-LID), and
 Whisper is always told which language it's listening to. Over the full run Whisper's
 own language guess matched MMS on 0% of Kannada clips.
 
-**A cross-check is only as good as the thing you're checking against.** I used
-Whisper as an independent second opinion on Prisma. How good it is depends a lot on
-the language. Against Prisma its median character error rate was 0.18 for Hindi,
-around 0.3–0.5 for Kannada, Tamil and Bengali, and 1.0 for Gujarati, where it mostly
-got stuck in loops. My first version sent every disagreement to a human, which meant
-48% of the dataset. My audit then showed every one of those "disagreements" I heard
-was Whisper's mistake, not Prisma's. So now the pipeline measures, per language, how
-good its second opinion is, and only lets a strong one send clips to review.
+**A cross-check is only as good as the thing you're checking against.** I first
+used Whisper as the independent second opinion on Prisma. How good it is depends a
+lot on the language: against Prisma its median character error rate was 0.18 for
+Hindi, 0.3–0.5 for Kannada, Tamil and Bengali, and 1.0 for Gujarati, where it mostly
+got stuck in loops. My first rule sent every disagreement to a person, which was 48%
+of the dataset, and when I listened, every one of those "disagreements" was
+Whisper's mistake.
+
+So I added a second candidate, Meta's MMS-1B-all (a speech model with an adapter per
+language), and let the pipeline pick the better second opinion for each language:
+
+| Language | Whisper vs Prisma | MMS vs Prisma | Picked | How it was picked |
+|---|---|---|---|---|
+| Kannada | 0.31 | 0.18 | MMS | against my human-verified clips: MMS 0.25, Whisper 0.46 |
+| Bengali | 0.51 | 0.20 | MMS | closeness to Prisma |
+| Tamil | 0.47 | 0.36 | MMS | closeness to Prisma |
+| Gujarati | 1.00 | 0.39 | MMS | closeness to Prisma |
+| Hindi | 0.18 | 0.19 | Whisper | closeness to Prisma |
+
+Kannada is the only language where the choice is backed by transcripts a person
+checked. For the rest, "closest to Prisma" is a weaker proxy: it shows which model
+resembles Prisma, not which one is right. Gujarati went from having no usable
+cross-check at all to a working one.
 
 **Small fixes come from listening.** The speaker in the first file opens with
 "ಇವತ್ತೊಂದು ಸಾಮಾನ್ಯವಾದಂತ ಒಂದು ವಿಚಾರ ತಂದಿದೀನಿ". The first transcripts started at
@@ -155,21 +172,23 @@ goes to a person, because that might be real code-switching.
 Prisma v3 does the main transcript, in verbatim mode so "six hundred" stays as
 words and the text matches what was said. English is allowed alongside the main
 language for code-mixed speech. Whisper (large-v3-turbo) transcribes the same clip
-independently as a second opinion. Both are kept in the manifest, plus a normalised
-version without punctuation for training code that wants it.
+independently, and so does MMS-1B-all; the router then uses whichever of the two is
+the better second opinion for that language. All three transcripts are kept in the
+manifest, plus a normalised version of the main one without punctuation for training
+code that wants it.
 
 ### 4. Is a transcript good enough to train on?
 
 Each clip gets a score from 0 to 1 built from things that don't depend on trusting
 the transcriber: signal-to-noise ratio, language ID confidence, whether the amount
-of text fits the length of the audio, and overlap. Where Whisper is a strong
-reference (Hindi), agreement between the two transcripts carries the most weight.
-Where it's weak, agreement only nudges the score. Above 0.75 with no red flags means
+of text fits the length of the audio, and overlap. Where the chosen second opinion
+is a strong reference (Hindi, Kannada, Bengali), agreement with it carries the most
+weight. Where it's weaker (Tamil, Gujarati), agreement only nudges the score. Above 0.75 with no red flags means
 accepted. Below 0.4 or any hard failure means rejected. In between goes to a person.
 
 On top of that, 5% of accepted clips per language are sampled at random for a
-person to check, and 20% for Gujarati, which has no usable cross-check at all. That
-keeps the accuracy numbers honest as more data goes through.
+person to check (20% for any language without a usable cross-check). That keeps the
+accuracy numbers honest as more data goes through.
 
 ### 5. Catching wrong, incomplete or made-up transcripts
 
@@ -180,7 +199,7 @@ keeps the accuracy numbers honest as more data goes through.
 | Far more words than the audio could hold | invented text |
 | Far too little text for a long clip | missed speech |
 | "thank you for watching", "subscribe"… | Whisper's favourite things to say over silence |
-| The two transcripts disagree (strong reference only) | one of them is wrong |
+| Prisma and the chosen second opinion disagree (strong reference) | one of them is wrong |
 | Identical audio twice | the same clip leaking into both train and test |
 
 ### 6. When the signals disagree
@@ -189,8 +208,8 @@ I wrote these as explicit rules instead of hoping a weighted sum sorts it out:
 
 - A hard failure always wins. Perfect agreement can't rescue a transcript that loops or is in the wrong script.
 - Both systems agree closely but the audio is noisy: accept it and flag the noise. Two independent models writing the same thing beats a noise estimate.
-- They disagree on Hindi: a person decides, with both versions side by side.
-- They disagree on Kannada, Tamil or Bengali: noted, but not enough on its own, because the audit showed Whisper is usually the one that's wrong there.
+- Prisma disagrees with a strong second opinion (Whisper on Hindi, MMS on Kannada and Bengali): a person decides, with both versions side by side.
+- Prisma disagrees with a weaker one (MMS on Tamil and Gujarati): noted and it lowers the score, but it isn't enough on its own.
 - Whisper says one language, MMS says another: MMS wins. Whisper's guess is recorded but not acted on.
 - A clip is more than half covered by another speaker: dropped. There were 310 of these, adding up to 7 minutes, and they aren't worth a person's time.
 
@@ -222,18 +241,15 @@ cached, so it splits across machines with a job queue. VAD throws away silence (
 of this audio) before any expensive model runs, and the cost per hour is known.
 
 The run itself doesn't prove it, though. On my laptop, 5.5 hours of audio took about
-4 hours. Doing a thousand hours needs the part I didn't build yet: a queue spreading
+4 hours, plus 23 minutes for the MMS pass. Doing a thousand hours needs the part I didn't build yet: a queue spreading
 files across GPU machines, batched Whisper, and parallel Prisma calls.
 
 ## What I'd do next
 
-1. **Pick the cross-checker per language by measured accuracy.** Whisper for Hindi
-   and English, an Indian-language model such as Meta's MMS-1B-all or AI4Bharat's
-   IndicConformer for Kannada, Tamil, Bengali and Gujarati, and Prisma's own
-   language detection as a third vote on language. The choice has to be made against
-   transcripts a person has verified. Comparing with Prisma only tells you which
-   model resembles Prisma, not which one is right. The 53 Kannada clips I audited
-   are a start on that set.
+1. **Back every router choice with human-checked transcripts.** Right now only
+   Kannada's choice is; the others rest on closeness to Prisma. With ~100 verified
+   clips per language, the router could also weigh in more candidates (AI4Bharat
+   IndicConformer) and use Prisma's own language detection as a third vote.
 2. Get native speakers to audit every language, around 100 clips each, and set
    thresholds from that rather than from my one language.
 3. Match speakers across recordings, so the same person can't land in train and
