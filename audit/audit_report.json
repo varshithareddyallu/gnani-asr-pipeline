@@ -1,0 +1,79 @@
+{
+  "auto_accepted": {
+    "judged": 45,
+    "correct": 41,
+    "minor": 4,
+    "wrong": 0,
+    "usable_pct": 100.0
+  },
+  "needs_review": {
+    "judged": 11,
+    "correct": 11,
+    "minor": 0,
+    "wrong": 0,
+    "usable_pct": 100.0,
+    "really_needed_human_pct": 0.0
+  },
+  "by_language": {
+    "gu": {
+      "judged": 1,
+      "correct": 1,
+      "minor": 0,
+      "wrong": 0,
+      "usable_pct": 100.0
+    },
+    "hi": {
+      "judged": 2,
+      "correct": 2,
+      "minor": 0,
+      "wrong": 0,
+      "usable_pct": 100.0
+    },
+    "kn": {
+      "judged": 53,
+      "correct": 49,
+      "minor": 4,
+      "wrong": 0,
+      "usable_pct": 100.0
+    }
+  },
+  "by_transcript_source": {
+    "prisma": {
+      "judged": 56,
+      "correct": 52,
+      "minor": 4,
+      "wrong": 0,
+      "usable_pct": 100.0
+    }
+  },
+  "by_whisper_prisma_cer": {
+    "0.15-0.30": {
+      "judged": 11,
+      "correct": 10,
+      "minor": 1,
+      "wrong": 0,
+      "usable_pct": 100.0
+    },
+    "0.30-0.50": {
+      "judged": 18,
+      "correct": 15,
+      "minor": 3,
+      "wrong": 0,
+      "usable_pct": 100.0
+    },
+    "<=0.15": {
+      "judged": 2,
+      "correct": 2,
+      "minor": 0,
+      "wrong": 0,
+      "usable_pct": 100.0
+    },
+    ">0.50": {
+      "judged": 25,
+      "correct": 25,
+      "minor": 0,
+      "wrong": 0,
+      "usable_pct": 100.0
+    }
+  }
+}

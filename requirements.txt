@@ -1,0 +1,11 @@
+numpy
+torch
+torchaudio
+transformers
+onnxruntime
+silero-vad
+pyannote.audio
+mlx-whisper
+requests
+python-dotenv
+tqdm

@@ -1,0 +1,95 @@
+{
+  "clips": 3222,
+  "speech_hours": 4.772,
+  "by_status": {
+    "accepted": {
+      "clips": 2392,
+      "hours": 4.295
+    },
+    "needs_review": {
+      "clips": 502,
+      "hours": 0.354
+    },
+    "rejected": {
+      "clips": 328,
+      "hours": 0.123
+    }
+  },
+  "accepted_hours_by_language": {
+    "bn": 0.739,
+    "gu": 0.658,
+    "hi": 0.827,
+    "kn": 1.67,
+    "mr": 0.001,
+    "pa": 0.002,
+    "ta": 0.398
+  },
+  "clips_by_language": {
+    "kn": 756,
+    "gu": 678,
+    "ta": 651,
+    "hi": 600,
+    "bn": 502,
+    "te": 13,
+    "pa": 8,
+    "mr": 5,
+    "ur": 5,
+    "ml": 2,
+    "en": 1,
+    "or": 1
+  },
+  "accepted_by_split": {
+    "train": 2052,
+    "test": 135,
+    "dev": 205
+  },
+  "human_workload": {
+    "needs_review_clips": 502,
+    "qa_sample_clips": 203,
+    "share_of_clips_pct": 21.9
+  },
+  "cross_check_tier_by_language": {
+    "bn": "weak",
+    "en": "uncalibrated",
+    "gu": "none",
+    "hi": "strong",
+    "kn": "weak",
+    "ml": "uncalibrated",
+    "mr": "uncalibrated",
+    "or": "uncalibrated",
+    "pa": "uncalibrated",
+    "ta": "weak",
+    "te": "uncalibrated",
+    "ur": "uncalibrated"
+  },
+  "speakers": 105,
+  "top_reject_reasons": {
+    "heavy_overlap": 310,
+    "low_confidence_score": 10,
+    "too_much_text_for_duration": 8,
+    "asr_systems_disagree": 5,
+    "low_snr": 4,
+    "repetition_loop": 3,
+    "wrong_script_for_or": 1
+  },
+  "top_review_reasons": {
+    "borderline_confidence": 230,
+    "overlapping_speech": 136,
+    "asr_systems_disagree": 115,
+    "low_snr": 15,
+    "language_differs_from_speaker_hi": 9,
+    "language_differs_from_speaker_ta": 6,
+    "language_differs_from_speaker_kn": 5,
+    "language_differs_from_speaker_bn": 4,
+    "too_little_text_possible_missed_speech": 2
+  },
+  "transcript_source": {
+    "prisma": 3195,
+    "whisper": 27
+  },
+  "duration_s": {
+    "min": 0.506,
+    "max": 14.985,
+    "mean": 5.33
+  }
+}

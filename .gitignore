@@ -1,0 +1,8 @@
+.env
+.venv/
+data/
+output/segments/
+output/work/
+__pycache__/
+.DS_Store
+*.zip
