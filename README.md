@@ -1,7 +1,7 @@
 # From raw calls to ASR training data
 
-This is my submission for the Gnani.ai intern assignment on building a
-multilingual ASR dataset curation pipeline.
+A pipeline that turns unlabelled, multi-speaker, multilingual conversations into
+training data for speech recognition.
 
 The sample was 82 audio files, about 5.5 hours. Some were half-hour recordings with
 three people talking, some were four-second clips, some were stereo calls, and they
